@@ -1,0 +1,14 @@
+
+
+# Editor / agent local state
+.cursor/
+.vscode/settings.json
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db

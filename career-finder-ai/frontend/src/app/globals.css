@@ -1,0 +1,596 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "Courier New", monospace;
+  --font-mono: var(--font-sans);
+  --font-heading: var(--font-sans);
+  --font-brand: "Courier New", Courier, "Lucida Sans Typewriter", "Lucida Typewriter",
+    monospace;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  /* Hide document scrollbar (avoids centered layout shifting); keep scroll via wheel/touch/keys */
+  html {
+    @apply font-sans;
+    scrollbar-gutter: stable;
+    scrollbar-width: none;
+  }
+  html::-webkit-scrollbar {
+    display: none;
+  }
+  body {
+    @apply bg-background font-sans text-foreground;
+    -ms-overflow-style: none;
+  }
+  body::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@layer components {
+  /* Courier-style stack: use only for the CareerFinder.ai brand wordmark */
+  .brand-name {
+    @apply font-brand;
+  }
+}
+
+@keyframes fit-shelf-enter {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+.animate-fit-shelf-enter {
+  animation: fit-shelf-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* --- CareerFinder.ai: reusable 4-dot loader --- */
+@keyframes career-loader-d3 {
+  0% {
+    background-position:
+      calc(0 * 100% / 3) 50%,
+      calc(1 * 100% / 3) 50%,
+      calc(2 * 100% / 3) 50%,
+      calc(3 * 100% / 3) 50%;
+  }
+  16.67% {
+    background-position:
+      calc(0 * 100% / 3) 0,
+      calc(1 * 100% / 3) 50%,
+      calc(2 * 100% / 3) 50%,
+      calc(3 * 100% / 3) 50%;
+  }
+  33.33% {
+    background-position:
+      calc(0 * 100% / 3) 100%,
+      calc(1 * 100% / 3) 0,
+      calc(2 * 100% / 3) 50%,
+      calc(3 * 100% / 3) 50%;
+  }
+  50% {
+    background-position:
+      calc(0 * 100% / 3) 50%,
+      calc(1 * 100% / 3) 100%,
+      calc(2 * 100% / 3) 0,
+      calc(3 * 100% / 3) 50%;
+  }
+  66.67% {
+    background-position:
+      calc(0 * 100% / 3) 50%,
+      calc(1 * 100% / 3) 50%,
+      calc(2 * 100% / 3) 100%,
+      calc(3 * 100% / 3) 0;
+  }
+  83.33% {
+    background-position:
+      calc(0 * 100% / 3) 50%,
+      calc(1 * 100% / 3) 50%,
+      calc(2 * 100% / 3) 50%,
+      calc(3 * 100% / 3) 100%;
+  }
+  100% {
+    background-position:
+      calc(0 * 100% / 3) 50%,
+      calc(1 * 100% / 3) 50%,
+      calc(2 * 100% / 3) 50%,
+      calc(3 * 100% / 3) 50%;
+  }
+}
+
+/* Base: layout only; dots defined per variant (idle vs loading). */
+.career-loader-dots {
+  display: inline-block;
+  box-sizing: border-box;
+  vertical-align: middle;
+  overflow: visible;
+}
+
+.career-loader-dots--idle {
+  width: 48px;
+  height: 18px;
+  --career-loader-c: radial-gradient(farthest-side, #000 92%, #0000);
+  background: var(--career-loader-c), var(--career-loader-c), var(--career-loader-c),
+    var(--career-loader-c);
+  background-repeat: no-repeat;
+  background-size: 8px 8px;
+  animation: none;
+  opacity: 0.72;
+  background-position:
+    6px calc(100% - 5px),
+    18px calc(100% - 5px),
+    30px calc(100% - 5px),
+    42px calc(100% - 5px);
+}
+
+.career-loader-dots--loading {
+  width: 69px;
+  height: 36px;
+  --career-loader-c: radial-gradient(farthest-side, #000000 90%, #0000);
+  background: var(--career-loader-c), var(--career-loader-c), var(--career-loader-c),
+    var(--career-loader-c);
+  background-size: 12px 12px;
+  background-repeat: no-repeat;
+  animation: career-loader-d3 1s infinite linear;
+}
+
+@keyframes shelf-glare-idle {
+  /* ~22s calm, ~2s subtle flash sweep, repeat (≈24s period) */
+  0%,
+  90% {
+    opacity: 0.035;
+    background-position: 130% 50%;
+  }
+  92% {
+    opacity: 0.1;
+    background-position: 80% 50%;
+  }
+  95% {
+    opacity: 0.42;
+    background-position: -30% 50%;
+  }
+  98%,
+  100% {
+    opacity: 0.035;
+    background-position: 130% 50%;
+  }
+}
+
+@keyframes shelf-glare-hover {
+  0%,
+  100% {
+    opacity: 0.5;
+    background-position: 125% 50%;
+  }
+  50% {
+    opacity: 0.62;
+    background-position: -35% 50%;
+  }
+}
+
+.shelf-moving-shine {
+  animation: shelf-glare-idle 24s ease-in-out infinite;
+}
+
+.shelf-card-hit:hover .shelf-moving-shine {
+  animation: shelf-glare-hover 3.5s ease-in-out infinite;
+}
+
+[data-shelf-tilt-root] {
+  transform-style: preserve-3d;
+}
+
+/* --- Methodology page: scroll-driven planet (see methodology-hero-planet.tsx) --- */
+.methodology-planet-root {
+  --planet-y: 0px;
+  --ring-one-rotate: 0deg;
+  --ring-two-rotate: 0deg;
+  --ring-three-rotate: 0deg;
+  --ring-four-rotate: 0deg;
+  --ring-five-rotate: 0deg;
+  --ring-one-y: 0px;
+  --ring-two-y: 0px;
+  --ring-three-y: 0px;
+  --ring-four-y: 0px;
+  --ring-five-y: 0px;
+  --dot-rotate: 0deg;
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  aspect-ratio: 1;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.methodology-planet-dotted-bg {
+  pointer-events: none;
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
+  opacity: 0.45;
+  background-image: radial-gradient(oklch(0.45 0 0 / 0.14) 1px, transparent 1px);
+  background-size: 10px 10px;
+}
+
+.methodology-planet-deco {
+  pointer-events: none;
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid oklch(0.45 0 0 / 0.08);
+}
+
+.methodology-planet-deco--a {
+  width: 118%;
+  height: 118%;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  opacity: 0.35;
+}
+
+.methodology-planet-deco--b {
+  width: 72%;
+  height: 72%;
+  left: 8%;
+  top: 14%;
+  opacity: 0.22;
+}
+
+.methodology-planet-stage {
+  position: absolute;
+  inset: 10% 6% 14% 6%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1200px;
+  transform-style: preserve-3d;
+}
+
+.methodology-planet-shift {
+  position: relative;
+  width: min(72%, 200px);
+  aspect-ratio: 1;
+  transform: translate3d(0, var(--planet-y), 0);
+  will-change: transform;
+}
+
+.methodology-planet-shadow {
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 72%;
+  height: 12%;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: oklch(0.2 0 0 / 0.22);
+  filter: blur(16px);
+}
+
+.methodology-planet-sphere {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, oklch(0.42 0 0) 0%, oklch(0.18 0 0) 42%, oklch(0.12 0 0) 100%);
+  box-shadow:
+    0 22px 42px -14px oklch(0.15 0 0 / 0.75),
+    0 10px 20px -8px oklch(0.2 0 0 / 0.55),
+    inset -14px -18px 28px oklch(0.05 0 0 / 0.82),
+    inset 8px 10px 20px oklch(1 0 0 / 0.07);
+}
+
+.methodology-planet-ring {
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 132%;
+  height: 44%;
+  border-radius: 50%;
+  border: 1px solid oklch(0.4 0 0 / 0.16);
+  transform-origin: 50% 50%;
+  z-index: 2;
+}
+
+.dark .methodology-planet-ring {
+  border-color: oklch(1 0 0 / 0.12);
+}
+
+.methodology-planet-ring--one {
+  transform: translate3d(-50%, -50%, 0) rotateX(68deg) translate3d(0, var(--ring-one-y), 0)
+    rotate(var(--ring-one-rotate));
+  will-change: transform;
+}
+
+.methodology-planet-ring--two {
+  z-index: 1;
+  width: 154%;
+  height: 52%;
+  opacity: 0.55;
+  border-color: oklch(0.55 0 0 / 0.11);
+  transform: translate3d(-50%, -50%, 0) rotateX(72deg) translate3d(0, var(--ring-two-y), 0)
+    rotate(var(--ring-two-rotate));
+  will-change: transform;
+}
+
+.methodology-planet-ring--three {
+  z-index: 1;
+  width: 172%;
+  height: 58%;
+  opacity: 0.4;
+  border-color: oklch(0.48 0 0 / 0.11);
+  transform: translate3d(-50%, -50%, 0) rotateX(63deg) translate3d(0, var(--ring-three-y), 0)
+    rotate(var(--ring-three-rotate));
+  will-change: transform;
+}
+
+.methodology-planet-ring--four {
+  z-index: 1;
+  width: 138%;
+  height: 38%;
+  opacity: 0.36;
+  border-color: oklch(0.45 0 0 / 0.1);
+  transform: translate3d(-50%, -50%, 0) rotateX(78deg) translate3d(0, var(--ring-four-y), 0)
+    rotate(var(--ring-four-rotate));
+  will-change: transform;
+}
+
+.methodology-planet-ring--five {
+  z-index: 2;
+  width: 118%;
+  height: 62%;
+  opacity: 0.26;
+  border-style: dashed;
+  border-color: oklch(0.5 0 0 / 0.14);
+  transform: translate3d(-50%, -50%, 0) rotateX(69deg) translate3d(0, var(--ring-five-y), 0)
+    rotate(var(--ring-five-rotate));
+  will-change: transform;
+}
+
+.methodology-planet-orbit-dots {
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 118%;
+  height: 118%;
+  translate: -50% -50%;
+  transform: rotate(var(--dot-rotate));
+  transform-origin: 50% 50%;
+  z-index: 4;
+  will-change: transform;
+}
+
+.methodology-planet-orbit-dot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: oklch(0.35 0 0);
+  box-shadow: 0 0 0 1px oklch(1 0 0 / 0.35);
+  top: 50%;
+  left: 50%;
+  margin: -3px 0 0 -3px;
+}
+
+.dark .methodology-planet-orbit-dot {
+  background: oklch(0.85 0 0);
+  box-shadow: 0 0 0 1px oklch(0.2 0 0 / 0.6);
+}
+
+.methodology-planet-orbit-dot--a {
+  transform: rotate(18deg) translate3d(0, -108px, 0);
+}
+.methodology-planet-orbit-dot--b {
+  transform: rotate(118deg) translate3d(0, -124px, 0);
+}
+.methodology-planet-orbit-dot--c {
+  transform: rotate(230deg) translate3d(0, -96px, 0);
+}
+
+@media (max-width: 1023px) {
+  .methodology-planet-orbit-dot--a {
+    transform: rotate(18deg) translate3d(0, -86px, 0);
+  }
+  .methodology-planet-orbit-dot--b {
+    transform: rotate(118deg) translate3d(0, -98px, 0);
+  }
+  .methodology-planet-orbit-dot--c {
+    transform: rotate(230deg) translate3d(0, -78px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .methodology-planet-shift,
+  .methodology-planet-ring--one,
+  .methodology-planet-ring--two,
+  .methodology-planet-ring--three,
+  .methodology-planet-ring--four,
+  .methodology-planet-ring--five,
+  .methodology-planet-orbit-dots {
+    will-change: auto;
+  }
+}
+
+
+.methodology-page-dot-patch {
+  pointer-events: none;
+  background-image: radial-gradient(oklch(0.45 0 0 / 0.11) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+
+/* Methodology pipeline connectors */
+.methodology-pipeline-connector-line--vertical {
+  width: 1px;
+  height: 2.5rem;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    oklch(0.65 0 0 / 0.35),
+    transparent
+  );
+}
+
+.methodology-pipeline-connector-node--vertical {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  margin-top: -4px;
+  margin-bottom: 4px;
+  background: oklch(0.25 0 0);
+  box-shadow: 0 0 0 3px oklch(0.97 0 0 / 0.9);
+}
+
+.dark .methodology-pipeline-connector-node--vertical {
+  background: oklch(0.88 0 0);
+  box-shadow: 0 0 0 3px oklch(0.18 0 0 / 0.9);
+}
+
+.methodology-pipeline-connector-line--horizontal {
+  height: 1px;
+  width: 2rem;
+  flex: 1 1 auto;
+  min-width: 1.25rem;
+  max-width: 3rem;
+  background: linear-gradient(
+    to right,
+    oklch(0.65 0 0 / 0.2),
+    oklch(0.55 0 0 / 0.45),
+    oklch(0.65 0 0 / 0.2)
+  );
+}
+
+.methodology-pipeline-connector-arrow {
+  width: 0;
+  height: 0;
+  margin-left: -2px;
+  border-width: 4px 0 4px 6px;
+  border-style: solid;
+  border-color: transparent transparent transparent oklch(0.45 0 0 / 0.55);
+}
+
+.dark .methodology-pipeline-connector-arrow {
+  border-color: transparent transparent transparent oklch(0.72 0 0 / 0.65);
+}

@@ -1,0 +1,684 @@
+"use client"
+
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from "react"
+import { createPortal } from "react-dom"
+
+import { ActiveFinalizedFitCard } from "@/components/chat/active-finalized-fit-card"
+
+import { CareerLoader } from "@/components/chat/career-loader"
+
+import { ParsedProfileCard } from "@/components/chat/parsed-profile-card"
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+
+import { useCareerChrome } from "@/components/career/career-nav-context"
+
+import { Button } from "@/components/ui/button"
+
+import {
+  buildShelfMemoriesFromRecommendations,
+  mergeStudentProfiles,
+  toCareerFitMemory,
+  toRecommendations,
+  toStudentProfile,
+} from "@/lib/api-adapters"
+import { recommendFromMessage } from "@/lib/api"
+import {
+  clearAnonymousChatSession,
+  loadAnonymousChatSession,
+  saveAnonymousChatSession,
+} from "@/lib/chat-session"
+import { buildAssistantReply } from "@/lib/assistant-reply"
+import type { CareerFitMemory, Recommendation, StudentProfile } from "@/lib/types"
+
+/** Minimum delay before the assistant message appears (independent of loader CSS). */
+const ASSISTANT_LOAD_MIN_MS = 4000
+
+const BACKEND_ERROR_TEXT =
+  "I couldn't reach the recommendation service, so there are no results to show. Check that the backend is running, then send your message again."
+
+const NS = "Not stated"
+
+function softSkillsOnly(userText: string, profile: StudentProfile): boolean {
+  const lower = userText.toLowerCase()
+  const hasSoftKeyword = [
+    "lead", "organiz", "team", "communic", "present", "coordinat", "manag",
+  ].some((k) => lower.includes(k))
+  const noTechnical =
+    profile.skills.length === 0 ||
+    (profile.skills.length === 1 && profile.skills[0] === NS)
+  return hasSoftKeyword && noTechnical
+}
+
+function uid() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
+}
+
+function recommendationToMemory(rec: Recommendation): CareerFitMemory {
+  return { ...toCareerFitMemory(rec), id: uid(), source: "manual" }
+}
+
+type ChatEntry =
+  | { id: string; role: "user"; content: string }
+  | {
+      id: string
+      role: "assistant"
+      variant: "standard"
+      parsedProfile?: StudentProfile
+      replyText: string
+    }
+  | { id: string; role: "assistant"; variant: "error" }
+  | {
+      id: string
+
+      role: "assistant"
+
+      variant: "finalized"
+
+      recommendation: Recommendation
+
+      status: "open" | "saved" | "refining"
+    }
+
+export function CareerChat() {
+  const [entries, setEntries] = useState<ChatEntry[]>([])
+
+  const [input, setInput] = useState("")
+
+  const [loading, setLoading] = useState(false)
+
+  const [resumeFileName, setResumeFileName] = useState<string | null>(null)
+
+  /** Body portal root so Clean slate stacks above the route-shell composer (chat column uses z-0). */
+  const [cleanSlatePortalReady, setCleanSlatePortalReady] = useState(false)
+
+  const assistantTimeoutRef = useRef<number | null>(null)
+
+  const assistantTurnIdRef = useRef(0)
+
+  const messagesScrollRef = useRef<HTMLDivElement>(null)
+
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  const resumeInputRef = useRef<HTMLInputElement>(null)
+
+  const {
+    registerComposerBridge,
+    setSavedShelfMemoriesOldestFirst,
+    newestShelfMemoryId,
+    setNewestShelfMemoryId,
+  } = useCareerChrome()
+
+  const assistantsRemaining = useRef(3)
+
+  const finalizeGateOpen = useRef(false)
+
+  const backendRecommendationsRef = useRef<Recommendation[]>([])
+
+  const backendProfileRef = useRef<StudentProfile | null>(null)
+
+  const backendRecommendOkRef = useRef(false)
+
+  /** All user messages sent this session — combined and sent to backend each turn. */
+  const userMessagesRef = useRef<string[]>([])
+
+  /** Accumulated merged profile from all turns (survives page reloads via localStorage). */
+  const mergedProfileRef = useRef<StudentProfile | null>(null)
+
+  const empty = entries.length === 0 && !loading
+
+  const syncMessagesViewport = useCallback(() => {
+    const el = messagesScrollRef.current
+    if (!el) return
+
+    // Short threads: pin to top so the column reads from under the nav (no hollow gap).
+    const fitsInViewport = el.scrollHeight <= el.clientHeight + 16
+    el.scrollTop = fitsInViewport ? 0 : el.scrollHeight - el.clientHeight
+  }, [])
+
+  useLayoutEffect(() => {
+    syncMessagesViewport()
+  }, [entries, loading, syncMessagesViewport])
+
+  useEffect(() => {
+    if (empty && !loading) {
+      textareaRef.current?.focus()
+    }
+  }, [empty, loading])
+
+  useEffect(() => {
+    if (!loading && entries.length > 0) {
+      textareaRef.current?.focus()
+    }
+  }, [loading, entries.length])
+
+  useEffect(() => {
+    if (!newestShelfMemoryId) return
+
+    const t = window.setTimeout(() => setNewestShelfMemoryId(null), 700)
+
+    return () => window.clearTimeout(t)
+  }, [newestShelfMemoryId, setNewestShelfMemoryId])
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      setCleanSlatePortalReady(true)
+    })
+  }, [])
+
+  // Hydrate anonymous session from localStorage on first mount.
+  // We restore userMessages and the merged profile but do NOT re-render old
+  // chat bubbles — the profile silently informs the first new turn.
+  useEffect(() => {
+    const session = loadAnonymousChatSession()
+    if (!session) return
+    if (session.userMessages.length > 0) {
+      userMessagesRef.current = session.userMessages
+    }
+    if (session.profile) {
+      mergedProfileRef.current = session.profile
+    }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (assistantTimeoutRef.current != null) {
+        window.clearTimeout(assistantTimeoutRef.current)
+        assistantTimeoutRef.current = null
+      }
+    }
+  }, [])
+
+  const runAssistantTurn = useCallback((userText: string) => {
+    // Append latest message to the accumulated history before the fetch.
+    userMessagesRef.current = [...userMessagesRef.current, userText]
+    const combinedMessage = userMessagesRef.current.join("\n")
+
+    // Capture the turn id first so the async closure can detect stale responses.
+    // Clear any backend state left over from a previous turn before the fetch starts.
+    backendRecommendationsRef.current = []
+    backendProfileRef.current = null
+    backendRecommendOkRef.current = false
+    const turnId = ++assistantTurnIdRef.current
+
+    const request = (async () => {
+      try {
+        const response = await recommendFromMessage(combinedMessage)
+        if (turnId !== assistantTurnIdRef.current) return
+        const latestProfile = toStudentProfile(response.profile)
+        backendProfileRef.current = latestProfile
+        backendRecommendationsRef.current = toRecommendations(
+          response.recommendations,
+        )
+        backendRecommendOkRef.current = true
+        // Merge latest parse into accumulated session profile.
+        mergedProfileRef.current = mergeStudentProfiles(
+          mergedProfileRef.current,
+          latestProfile,
+        )
+        // Persist anonymous session to localStorage.
+        saveAnonymousChatSession({
+          userMessages: userMessagesRef.current,
+          profile: mergedProfileRef.current,
+          updatedAt: new Date().toISOString(),
+        })
+      } catch (error) {
+        if (turnId !== assistantTurnIdRef.current) return
+        console.error("[CareerFinder.ai] /recommend failed", error)
+        backendRecommendOkRef.current = false
+        // Drop the failed message so sending it again does not duplicate it.
+        userMessagesRef.current = userMessagesRef.current.slice(0, -1)
+      }
+    })()
+
+    setEntries((prev) => [
+      ...prev,
+      { id: uid(), role: "user", content: userText },
+    ])
+
+    setLoading(true)
+
+    if (assistantTimeoutRef.current != null) {
+      window.clearTimeout(assistantTimeoutRef.current)
+    }
+
+    assistantTimeoutRef.current = window.setTimeout(async () => {
+      assistantTimeoutRef.current = null
+
+      // A slow response is not a failure: keep the loader until it settles.
+      await request
+
+      if (turnId !== assistantTurnIdRef.current) return
+
+      setLoading(false)
+
+      if (!backendRecommendOkRef.current) {
+        setEntries((prev) => [
+          ...prev,
+          { id: uid(), role: "assistant", variant: "error" },
+        ])
+        return
+      }
+
+      const applyBackendShelfIfReady = () => {
+        if (!backendRecommendOkRef.current) return
+        const profile = backendProfileRef.current
+        const recs = backendRecommendationsRef.current
+        if (!profile || recs.length === 0) return
+        const shelfMemories = buildShelfMemoriesFromRecommendations(
+          recs,
+          profile,
+        )
+        if (shelfMemories.length === 0) return
+        setSavedShelfMemoriesOldestFirst(shelfMemories)
+        setNewestShelfMemoryId(shelfMemories[shelfMemories.length - 1]!.id)
+      }
+
+      if (!finalizeGateOpen.current) {
+        assistantsRemaining.current -= 1
+
+        const rec = backendRecommendationsRef.current[0]
+
+        if (assistantsRemaining.current <= 0 && rec) {
+          finalizeGateOpen.current = true
+
+          assistantsRemaining.current = 999
+
+          const id = uid()
+
+          setEntries((prev) => [
+            ...prev,
+
+            {
+              id,
+
+              role: "assistant",
+
+              variant: "finalized",
+
+              recommendation: rec,
+
+              status: "open",
+            },
+          ])
+
+          applyBackendShelfIfReady()
+
+          return
+        }
+      }
+
+      // Use the accumulated merged profile for both display and reply logic.
+      // Falls back to the raw latest-turn profile if merge hasn't resolved yet.
+      const parsedProfile =
+        mergedProfileRef.current ?? backendProfileRef.current ?? undefined
+
+      const replyText = buildAssistantReply({
+        profile: parsedProfile,
+        recommendations: backendRecommendationsRef.current,
+        backendSucceeded: backendRecommendOkRef.current,
+        softSkillsOnly: parsedProfile
+          ? softSkillsOnly(userText, parsedProfile)
+          : false,
+      })
+
+      setEntries((prev) => [
+        ...prev,
+        {
+          id: uid(),
+          role: "assistant",
+          variant: "standard",
+          parsedProfile,
+          replyText,
+        },
+      ])
+
+      applyBackendShelfIfReady()
+    }, ASSISTANT_LOAD_MIN_MS)
+  }, [setNewestShelfMemoryId, setSavedShelfMemoriesOldestFirst])
+
+  const send = useCallback(() => {
+    const text = input.trim()
+
+    if (!text || loading) return
+
+    setInput("")
+
+    runAssistantTurn(text)
+  }, [input, loading, runAssistantTurn])
+
+  const onExamplePromptPick = useCallback(
+    (prompt: string) => {
+      if (loading) return
+
+      runAssistantTurn(prompt)
+    },
+    [loading, runAssistantTurn],
+  )
+
+  const clearConversation = () => {
+    if (assistantTimeoutRef.current != null) {
+      window.clearTimeout(assistantTimeoutRef.current)
+      assistantTimeoutRef.current = null
+    }
+
+    assistantTurnIdRef.current += 1
+
+    setEntries([])
+
+    setLoading(false)
+
+    setInput("")
+
+    setResumeFileName(null)
+
+    if (resumeInputRef.current) resumeInputRef.current.value = ""
+
+    setSavedShelfMemoriesOldestFirst([])
+
+    setNewestShelfMemoryId(null)
+
+    assistantsRemaining.current = 3
+
+    finalizeGateOpen.current = false
+
+    backendRecommendationsRef.current = []
+
+    backendProfileRef.current = null
+
+    backendRecommendOkRef.current = false
+
+    userMessagesRef.current = []
+
+    mergedProfileRef.current = null
+
+    clearAnonymousChatSession()
+
+    textareaRef.current?.focus()
+  }
+
+  const onFinalizeFit = useCallback((entryId: string, rec: Recommendation) => {
+    finalizeGateOpen.current = false
+
+    assistantsRemaining.current = 3
+
+    const memory = recommendationToMemory(rec)
+
+    setNewestShelfMemoryId(memory.id)
+
+    setSavedShelfMemoriesOldestFirst((prev) => [...prev, memory])
+
+    setEntries((prev) =>
+      prev.map((e) =>
+        e.id === entryId && e.role === "assistant" && e.variant === "finalized"
+          ? { ...e, status: "saved" }
+          : e,
+      ),
+    )
+  }, [setNewestShelfMemoryId, setSavedShelfMemoriesOldestFirst])
+
+  const onKeepRefining = useCallback((entryId: string) => {
+    finalizeGateOpen.current = false
+
+    assistantsRemaining.current = 3
+
+    setEntries((prev) =>
+      prev.map((e) =>
+        e.id === entryId && e.role === "assistant" && e.variant === "finalized"
+          ? { ...e, status: "refining" }
+          : e,
+      ),
+    )
+  }, [])
+
+  const onKeyDown = useCallback(
+    (e: KeyboardEvent<HTMLTextAreaElement>) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault()
+
+        send()
+      }
+    },
+    [send],
+  )
+
+  const onResumePdfChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+
+    e.target.value = ""
+
+    if (!file) return
+
+    const isPdf =
+      file.type === "application/pdf" ||
+      file.name.toLowerCase().endsWith(".pdf")
+
+    if (!isPdf) return
+
+    setResumeFileName(file.name)
+  }, [])
+
+  const triggerResumePick = useCallback(() => {
+    resumeInputRef.current?.click()
+  }, [])
+
+  const clearResumeFile = useCallback(() => {
+    setResumeFileName(null)
+
+    if (resumeInputRef.current) resumeInputRef.current.value = ""
+  }, [])
+
+  useLayoutEffect(() => {
+    registerComposerBridge({
+      empty,
+
+      input,
+
+      setInput,
+
+      loading,
+
+      send,
+
+      onKeyDown,
+
+      onPickExamplePrompt: onExamplePromptPick,
+
+      onResumePdfChange,
+
+      resumeFileName,
+
+      clearResume: clearResumeFile,
+
+      triggerResumePick,
+
+      textareaRef,
+
+      resumeInputRef,
+
+      threadFadeTargetRef: messagesScrollRef,
+    })
+
+    return () => registerComposerBridge(null)
+  }, [
+    clearResumeFile,
+    empty,
+
+    input,
+
+    loading,
+
+    onExamplePromptPick,
+
+    onKeyDown,
+
+    onResumePdfChange,
+
+    registerComposerBridge,
+
+    resumeFileName,
+
+    send,
+
+    triggerResumePick,
+  ])
+
+  const cleanSlateTrigger = (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground"
+        >
+          Clean slate
+        </Button>
+      </AlertDialogTrigger>
+
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Start with a clean slate?</AlertDialogTitle>
+
+          <AlertDialogDescription>
+            This clears your messages and resets the assistant. Example cards
+            return to the shelf until you get new matches.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+
+        <AlertDialogFooter>
+          <AlertDialogCancel asChild>
+            <Button type="button" variant="outline" size="sm">
+              Cancel
+            </Button>
+          </AlertDialogCancel>
+
+          <AlertDialogAction asChild>
+            <Button type="button" size="sm" onClick={clearConversation}>
+              Yes, clean slate
+            </Button>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+
+  const centerColumn = (
+    <div className="relative flex min-h-0 w-full min-w-0 flex-1 basis-0 flex-col overflow-hidden">
+      <div
+        ref={messagesScrollRef}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {empty ? (
+          <div
+            className="flex min-h-full flex-col items-center px-4 py-12"
+            aria-hidden
+          >
+            <div className="h-[min(520px,calc(100vh-320px))] w-full max-w-2xl md:max-w-3xl" />
+          </div>
+        ) : (
+          <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 pb-40 pt-2 md:max-w-3xl md:pb-44 md:pt-3">
+            {entries.map((entry) =>
+              entry.role === "user" ? (
+                <div key={entry.id} className="flex justify-end">
+                  <div className="max-w-[min(100%,28rem)] rounded-3xl bg-primary px-4 py-3 text-sm leading-relaxed text-primary-foreground shadow-sm">
+                    {entry.content}
+                  </div>
+                </div>
+              ) : entry.variant === "error" ? (
+                <div key={entry.id} role="alert" className="flex justify-start">
+                  <div className="max-w-[min(100%,28rem)] rounded-3xl border border-destructive/30 bg-muted px-4 py-3 text-sm leading-relaxed text-destructive shadow-sm">
+                    {BACKEND_ERROR_TEXT}
+                  </div>
+                </div>
+              ) : entry.variant === "standard" ? (
+                <div key={entry.id} className="flex flex-col gap-3">
+                  <div className="flex justify-start">
+                    <div className="max-w-[min(100%,28rem)] rounded-3xl bg-muted px-4 py-3 text-sm leading-relaxed text-foreground shadow-sm">
+                      {entry.replyText}
+                    </div>
+                  </div>
+                  {entry.parsedProfile ? (
+                    <ParsedProfileCard
+                      profile={entry.parsedProfile}
+                      compact
+                      className="max-w-[min(100%,28rem)]"
+                    />
+                  ) : null}
+                </div>
+              ) : (
+                <div key={entry.id} className="flex flex-col gap-3">
+                  {entry.status === "open" ? (
+                    <ActiveFinalizedFitCard
+                      recommendation={entry.recommendation}
+                      onFinalize={() =>
+                        onFinalizeFit(entry.id, entry.recommendation)
+                      }
+                      onKeepRefining={() => onKeepRefining(entry.id)}
+                    />
+                  ) : entry.status === "saved" ? (
+                    <div className="flex justify-start">
+                      <div className="max-w-[min(100%,28rem)] rounded-3xl bg-muted px-4 py-3 text-sm leading-relaxed text-muted-foreground shadow-sm">
+                        Saved{" "}
+                        <span className="font-medium text-foreground">
+                          {entry.recommendation.programName}
+                        </span>{" "}
+                        to your shelf as a career-fit memory.
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex justify-start">
+                      <div className="max-w-[min(100%,28rem)] rounded-3xl bg-muted px-4 py-3 text-sm leading-relaxed text-muted-foreground shadow-sm">
+                        Continuing to refine your profile — send another message
+                        when you&apos;re ready.
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ),
+            )}
+
+            {loading && (
+              <div className="flex justify-start">
+                <div className="max-w-[min(100%,28rem)] px-4 py-3 text-sm leading-relaxed">
+                  <CareerLoader variant="loading" />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {cleanSlatePortalReady &&
+        !empty &&
+        createPortal(
+          <div
+            className="pointer-events-none fixed right-2 bottom-[calc(max(calc(env(safe-area-inset-bottom)+16px),16px)+5rem)] z-[70] sm:right-5 md:right-10"
+          >
+            <div className="pointer-events-auto">{cleanSlateTrigger}</div>
+          </div>,
+          document.body,
+        )}
+    </div>
+  )
+
+  return centerColumn
+}
